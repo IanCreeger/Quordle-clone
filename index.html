@@ -1,0 +1,2328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quordle Clone - Daily & Unlimited 4-Board Word Game</title>
+    <style>
+        /* ==========================================================================
+           CSS VARIABLES & THEME DEFINITIONS
+           ========================================================================== */
+        :root {
+            --color-tone-1: #000000;
+            --color-tone-2: #787c7e;
+            --color-tone-3: #878a8c;
+            --color-tone-4: #d3d6da;
+            --color-tone-5: #edeff1;
+            --color-tone-6: #f6f7f8;
+            --color-tone-7: #ffffff;
+            --color-nav-hover: #f4f4f4;
+
+            /* Standard Wordle/Quordle Colors */
+            --color-present: #c9b458;
+            --color-correct: #6aaa64;
+            --color-absent: #787c7e;
+            --key-bg: #d3d6da;
+            --key-quad-default: #d3d6da;
+            --key-text-color: #000000;
+            --tile-text-color: #ffffff;
+            --modal-content-bg: #ffffff;
+            --modal-overlay-bg: rgba(255, 255, 255, 0.78);
+            --board-card-bg: #f8f9fa;
+            --board-solved-border: #6aaa64;
+            --header-height: 54px;
+            --game-max-width: 680px;
+        }
+
+        /* Dark Mode Theme */
+        body.dark-mode {
+            --color-tone-1: #ffffff;
+            --color-tone-2: #818384;
+            --color-tone-3: #565758;
+            --color-tone-4: #3a3a3c;
+            --color-tone-5: #272729;
+            --color-tone-6: #1a1a1b;
+            --color-tone-7: #121213;
+            --color-nav-hover: #2f2f31;
+
+            --color-present: #b59f3b;
+            --color-correct: #538d4e;
+            --color-absent: #3a3a3c;
+            --key-bg: #6e7072;
+            --key-quad-default: #565758;
+            --key-text-color: #ffffff;
+            --modal-content-bg: #121213;
+            --modal-overlay-bg: rgba(0, 0, 0, 0.78);
+            --board-card-bg: #18181a;
+            --board-solved-border: #538d4e;
+        }
+
+        /* High Contrast Mode Overrides */
+        body.high-contrast {
+            --color-present: #85c0f9;
+            --color-correct: #f5793a;
+            --board-solved-border: #f5793a;
+        }
+
+        /* ==========================================================================
+           GLOBAL RESET & LAYOUT
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            background-color: var(--color-tone-7);
+            color: var(--color-tone-1);
+            font-family: 'Clear Sans', 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            max-width: 100vw;
+        }
+
+        /* ==========================================================================
+           HEADER & NAVIGATION
+           ========================================================================== */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: var(--header-height);
+            padding: 0 14px;
+            border-bottom: 1px solid var(--color-tone-4);
+            flex-shrink: 0;
+        }
+
+        .header-left, .header-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 82px;
+        }
+
+        .header-right {
+            justify-content: flex-end;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: var(--color-tone-1);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease;
+        }
+
+        .icon-btn:hover {
+            background-color: var(--color-nav-hover);
+        }
+
+        .icon-btn svg {
+            width: 22px;
+            height: 22px;
+            fill: currentColor;
+        }
+
+        .header-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .title {
+            font-family: 'KarnakCondensed', Georgia, 'Times New Roman', serif;
+            font-weight: 700;
+            font-size: 25px;
+            letter-spacing: 0.03em;
+            line-height: 1;
+        }
+
+        /* Mode Switcher Pill */
+        .mode-switcher {
+            display: flex;
+            background-color: var(--color-tone-5);
+            border-radius: 999px;
+            padding: 2px;
+            margin-top: 3px;
+            border: 1px solid var(--color-tone-4);
+        }
+
+        .mode-btn {
+            background: none;
+            border: none;
+            color: var(--color-tone-2);
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 2px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-btn.active {
+            background-color: var(--color-correct);
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+
+        /* ==========================================================================
+           GAME CONTAINER & STATUS BAR
+           ========================================================================== */
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            flex-grow: 1;
+            width: 100%;
+            max-width: var(--game-max-width);
+            margin: 0 auto;
+            padding: 4px 0;
+            overflow: hidden;
+        }
+
+        #status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 28px;
+            width: 100%;
+            padding: 0 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--color-tone-2);
+            flex-shrink: 0;
+        }
+
+        .guesses-pill {
+            background-color: var(--color-tone-5);
+            border: 1px solid var(--color-tone-4);
+            color: var(--color-tone-1);
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        #new-word-btn {
+            display: none;
+            background-color: var(--color-correct);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+
+        #new-word-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        #new-word-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* ==========================================================================
+           2x2 FOUR-BOARD GRID
+           ========================================================================== */
+        #boards-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+            padding: 4px 8px;
+            overflow: hidden;
+        }
+
+        #boards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 8px;
+            width: 100%;
+            height: 100%;
+            max-width: 560px;
+        }
+
+        .quad-board {
+            position: relative;
+            background-color: var(--board-card-bg);
+            border: 1.5px solid var(--color-tone-4);
+            border-radius: 8px;
+            padding: 4px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            transition: border-color 0.25s ease, opacity 0.25s ease, transform 0.2s ease;
+            overflow: hidden;
+        }
+
+        .quad-board.solved {
+            border-color: var(--board-solved-border);
+        }
+
+        body.dim-solved .quad-board.solved {
+            opacity: 0.72;
+        }
+
+        .quad-board.failed {
+            border-color: #d9534f;
+        }
+
+        .board-badge {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 4px;
+            z-index: 5;
+            pointer-events: none;
+            display: none;
+        }
+
+        .quad-board.solved .board-badge {
+            display: inline-block;
+            background-color: var(--color-correct);
+            color: #ffffff;
+        }
+
+        .quad-board.failed .board-badge {
+            display: inline-block;
+            background-color: #d9534f;
+            color: #ffffff;
+        }
+
+        .board-rows {
+            display: grid;
+            grid-template-rows: repeat(9, 1fr);
+            gap: 2.5px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .q-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 2.5px;
+        }
+
+        .q-tile {
+            width: 100%;
+            height: 100%;
+            border: 1px solid var(--color-tone-4);
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: clamp(11px, 2.2vh, 17px);
+            line-height: 1;
+            text-transform: uppercase;
+            color: var(--color-tone-1);
+            background-color: var(--color-tone-7);
+            transition: border-color 0.1s ease;
+        }
+
+        .q-tile[data-state="tbd"] {
+            border-color: var(--color-tone-3);
+        }
+
+        .q-tile[data-state="inactive"] {
+            background-color: transparent;
+            border-color: transparent;
+        }
+
+        .q-tile[data-state="correct"] {
+            background-color: var(--color-correct);
+            border-color: var(--color-correct);
+            color: var(--tile-text-color);
+        }
+
+        .q-tile[data-state="present"] {
+            background-color: var(--color-present);
+            border-color: var(--color-present);
+            color: var(--tile-text-color);
+        }
+
+        .q-tile[data-state="absent"] {
+            background-color: var(--color-absent);
+            border-color: var(--color-absent);
+            color: var(--tile-text-color);
+        }
+
+        /* ==========================================================================
+           TILE & BOARD ANIMATIONS
+           ========================================================================== */
+        @keyframes pop {
+            0% { transform: scale(0.82); }
+            50% { transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+
+        .q-tile.pop {
+            animation: pop 0.11s ease-in-out forwards;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translateX(-2px); }
+            20%, 80% { transform: translateX(3px); }
+            30%, 50%, 70% { transform: translateX(-4px); }
+            40%, 60% { transform: translateX(4px); }
+        }
+
+        .q-row.shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes flip-in {
+            0% { transform: rotateX(0deg); }
+            100% { transform: rotateX(-90deg); }
+        }
+
+        @keyframes flip-out {
+            0% { transform: rotateX(-90deg); }
+            100% { transform: rotateX(0deg); }
+        }
+
+        .q-tile.flip-in {
+            animation: flip-in 0.2s ease-in forwards;
+        }
+
+        .q-tile.flip-out {
+            animation: flip-out 0.2s ease-out forwards;
+        }
+
+        @keyframes board-celebrate {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.025); }
+        }
+
+        .quad-board.celebrate {
+            animation: board-celebrate 0.45s ease;
+        }
+
+        /* ==========================================================================
+           4-QUADRANT ON-SCREEN KEYBOARD
+           ========================================================================== */
+        #keyboard {
+            width: 100%;
+            max-width: 560px;
+            padding: 4px 8px 8px 8px;
+            flex-shrink: 0;
+        }
+
+        .keyboard-row {
+            display: flex;
+            width: 100%;
+            margin: 0 auto 6px;
+            touch-action: manipulation;
+        }
+
+        .keyboard-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .key {
+            position: relative;
+            font-family: inherit;
+            font-weight: 800;
+            border: 0;
+            padding: 0;
+            margin: 0 5px 0 0;
+            height: 48px;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: var(--key-bg);
+            color: var(--key-text-color);
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-transform: uppercase;
+            font-size: 14px;
+            overflow: hidden;
+            transition: transform 0.05s ease;
+        }
+
+        .key:last-of-type {
+            margin-right: 0;
+        }
+
+        .key:active {
+            transform: scale(0.94);
+        }
+
+        .key.large {
+            flex: 1.5;
+            font-size: 11px;
+        }
+
+        .key.spacer {
+            flex: 0.45;
+            background: transparent;
+            pointer-events: none;
+        }
+
+        /* 2x2 Quadrant Grid inside each Letter Key */
+        .key-quads {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            z-index: 1;
+        }
+
+        .key-quad {
+            background-color: var(--key-quad-default);
+            transition: background-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .key-quad[data-state="correct"] {
+            background-color: var(--color-correct);
+        }
+
+        .key-quad[data-state="present"] {
+            background-color: var(--color-present);
+        }
+
+        .key-quad[data-state="absent"] {
+            background-color: var(--color-absent);
+        }
+
+        body.dim-solved .key-quad.board-done {
+            opacity: 0.38;
+        }
+
+        .key-label {
+            position: relative;
+            z-index: 2;
+            pointer-events: none;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        }
+
+        body:not(.dark-mode) .key:not(.has-eval) .key-label {
+            text-shadow: none;
+        }
+
+        .key.has-eval .key-label {
+            color: #ffffff;
+        }
+
+        /* ==========================================================================
+           TOAST NOTIFICATIONS
+           ========================================================================== */
+        #toast-container {
+            position: fixed;
+            top: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+        }
+
+        .toast {
+            background-color: var(--color-tone-1);
+            color: var(--color-tone-7);
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        .toast.fade-out {
+            opacity: 0;
+        }
+
+        /* ==========================================================================
+           MODALS (HOW TO PLAY, STATS, SETTINGS)
+           ========================================================================== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: var(--modal-overlay-bg);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 16px;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-overlay.open {
+            display: flex;
+            animation: modalFadeIn 0.2s ease;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-content {
+            background-color: var(--modal-content-bg);
+            color: var(--color-tone-1);
+            border: 1px solid var(--color-tone-4);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 460px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 22px;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            width: 100%;
+            text-align: center;
+        }
+
+        .close-modal-btn {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: none;
+            border: none;
+            color: var(--color-tone-2);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-modal-btn:hover {
+            color: var(--color-tone-1);
+            background-color: var(--color-nav-hover);
+        }
+
+        /* How to Play Styles */
+        .instructions p, .instructions li {
+            font-size: 13.5px;
+            line-height: 1.5;
+            margin-bottom: 9px;
+        }
+
+        .instructions ul {
+            padding-left: 20px;
+            margin-bottom: 14px;
+        }
+
+        .key-demo-box {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background-color: var(--color-tone-6);
+            border: 1px solid var(--color-tone-4);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 12px 0;
+        }
+
+        .demo-key {
+            position: relative;
+            width: 46px;
+            height: 52px;
+            border-radius: 6px;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            flex-shrink: 0;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .demo-key span.lbl {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        /* Statistics Styles */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--color-tone-2);
+            margin-top: 3px;
+        }
+
+        .solutions-reveal {
+            display: none;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            background-color: var(--color-tone-6);
+            border: 1px solid var(--color-tone-4);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .solutions-reveal.visible {
+            display: grid;
+        }
+
+        .sol-pill {
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            padding: 4px 8px;
+            border-radius: 5px;
+            background-color: var(--color-correct);
+            color: #ffffff;
+        }
+
+        .sol-pill.missed {
+            background-color: #d9534f;
+        }
+
+        .distribution-title {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .guess-distribution {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 18px;
+            padding: 0 10px;
+        }
+
+        .dist-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .dist-label {
+            width: 14px;
+            text-align: right;
+        }
+
+        .dist-bar-container {
+            flex-grow: 1;
+            display: flex;
+        }
+
+        .dist-bar {
+            background-color: var(--color-absent);
+            color: #ffffff;
+            padding: 2px 8px;
+            min-width: 24px;
+            text-align: right;
+            border-radius: 3px;
+            font-size: 11px;
+            transition: width 0.4s ease;
+        }
+
+        .dist-bar.highlight {
+            background-color: var(--color-correct);
+        }
+
+        .stats-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid var(--color-tone-4);
+            padding-top: 14px;
+            gap: 12px;
+        }
+
+        .countdown-box {
+            flex: 1;
+            text-align: center;
+            border-right: 1px solid var(--color-tone-4);
+            padding-right: 12px;
+        }
+
+        .countdown-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--color-tone-2);
+        }
+
+        .countdown-timer {
+            font-size: 22px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            margin-top: 2px;
+        }
+
+        .share-actions {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .action-btn {
+            width: 100%;
+            background-color: var(--color-correct);
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 11px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: filter 0.15s ease;
+        }
+
+        .action-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .action-btn.secondary {
+            background-color: var(--color-present);
+        }
+
+        /* Settings Styles */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--color-tone-4);
+            gap: 12px;
+        }
+
+        .setting-row:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info h4 {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .setting-info p {
+            font-size: 12px;
+            color: var(--color-tone-2);
+            margin-top: 2px;
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: var(--color-tone-3);
+            transition: 0.25s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.25s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--color-correct);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        /* ==========================================================================
+           MOBILE & SHORT VIEWPORT RESPONSIVENESS
+           ========================================================================== */
+        @media (max-width: 460px) {
+            .title {
+                font-size: 21px;
+            }
+            .header-left, .header-right {
+                min-width: 68px;
+                gap: 2px;
+            }
+            #boards-grid {
+                gap: 5px;
+            }
+            .quad-board {
+                padding: 3px;
+                border-radius: 6px;
+            }
+            .board-rows, .q-row {
+                gap: 1.5px;
+            }
+            .key {
+                margin: 0 3px 0 0;
+                height: 44px;
+                font-size: 13px;
+            }
+            .keyboard-row {
+                margin-bottom: 4px;
+            }
+        }
+
+        @media (max-height: 700px) {
+            :root {
+                --header-height: 48px;
+            }
+            .key {
+                height: 40px;
+            }
+            .keyboard-row {
+                margin-bottom: 4px;
+            }
+            #status-bar {
+                min-height: 24px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- HEADER -->
+        <header>
+            <div class="header-left">
+                <button class="icon-btn" id="help-btn" aria-label="How to Play" title="How to Play">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="header-center">
+                <h1 class="title">QUORDLE</h1>
+                <div class="mode-switcher" role="tablist" aria-label="Game Mode">
+                    <button class="mode-btn active" id="mode-daily-btn" role="tab" aria-selected="true">Daily</button>
+                    <button class="mode-btn" id="mode-unlimited-btn" role="tab" aria-selected="false">Unlimited</button>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <button class="icon-btn" id="stats-btn" aria-label="Statistics" title="Statistics">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M16 11V3H8v6H2v12h20V11h-6zm-6-6h4v14h-4V5zm-6 6h4v8H4v-8zm16 8h-4v-6h4v6z"/>
+                    </svg>
+                </button>
+                <button class="icon-btn" id="settings-btn" aria-label="Settings" title="Settings">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN GAME AREA -->
+        <main id="game-container">
+            <div id="status-bar">
+                <span id="puzzle-info">Daily Quordle #1</span>
+                <span class="guesses-pill" id="guesses-counter">Guesses: 0 / 9</span>
+                <button id="new-word-btn">New Game</button>
+            </div>
+
+            <div id="boards-wrapper">
+                <div id="boards-grid" aria-label="Four Quordle Boards">
+                    <!-- 4 Boards generated via JS -->
+                </div>
+            </div>
+
+            <div id="keyboard" aria-label="4-Quadrant On-screen Keyboard"></div>
+        </main>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div class="modal-overlay" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="help-title">How To Play Quordle</h2>
+                <button class="close-modal-btn" data-close="help-modal" aria-label="Close">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="instructions">
+                <p>Solve <strong>4 WORDS</strong> at the same time in <strong>9 tries</strong>!</p>
+                <ul>
+                    <li>Each guess must be a valid 5-letter word.</li>
+                    <li>Every word you submit is played simultaneously across all 4 boards.</li>
+                    <li><strong>Green</strong> means the letter is in that board's word and in the correct spot.</li>
+                    <li><strong>Yellow</strong> means the letter is in that board's word but in the wrong spot.</li>
+                    <li><strong>Gray</strong> means the letter is not in that board's word.</li>
+                </ul>
+
+                <div class="key-demo-box">
+                    <div class="demo-key">
+                        <div style="background: var(--color-correct);"></div>
+                        <div style="background: var(--color-present);"></div>
+                        <div style="background: var(--color-absent);"></div>
+                        <div style="background: var(--key-quad-default);"></div>
+                        <span class="lbl">E</span>
+                    </div>
+                    <p style="margin: 0; font-size: 12.5px;">
+                        <strong>4-Quadrant Keys:</strong> Each keyboard key is split into 4 corners matching the 4 boards (Top-Left, Top-Right, Bottom-Left, Bottom-Right) so you can track clues on every board at a glance!
+                    </p>
+                </div>
+
+                <p><strong>Daily Mode:</strong> A fresh 4-word puzzle drops every day at midnight.</p>
+                <p><strong>Unlimited Mode:</strong> Switch to Unlimited in the top bar to practice as many rounds as you like.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATISTICS MODAL -->
+    <div class="modal-overlay" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="stats-title">Statistics</h2>
+                <button class="close-modal-btn" data-close="stats-modal" aria-label="Close">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="stat-played">0</div>
+                    <div class="stat-label">Played</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="stat-win-pct">0</div>
+                    <div class="stat-label">Win %</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="stat-streak">0</div>
+                    <div class="stat-label">Current Streak</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="stat-max-streak">0</div>
+                    <div class="stat-label">Max Streak</div>
+                </div>
+            </div>
+
+            <!-- Solutions Reveal on Game End -->
+            <div class="solutions-reveal" id="solutions-reveal"></div>
+
+            <h3 class="distribution-title">Guess Distribution (Wins)</h3>
+            <div class="guess-distribution" id="guess-distribution"></div>
+
+            <div class="stats-footer" id="stats-footer">
+                <div class="countdown-box" id="countdown-box">
+                    <div class="countdown-label">Next Quordle</div>
+                    <div class="countdown-timer" id="countdown-timer">00:00:00</div>
+                </div>
+                <div class="share-actions">
+                    <button class="action-btn" id="share-btn">
+                        <span>Share</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/>
+                        </svg>
+                    </button>
+                    <button class="action-btn secondary" id="modal-new-word-btn" style="display: none;">
+                        <span>Play Again</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div class="modal-overlay" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="settings-title">Settings</h2>
+                <button class="close-modal-btn" data-close="settings-modal" aria-label="Close">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <h4>Dark Theme</h4>
+                    <p>Switch between light and dark color schemes</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="dark-mode-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <h4>High Contrast Mode</h4>
+                    <p>For improved color vision (Orange & Blue)</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="high-contrast-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-row">
+                <div class="setting-info">
+                    <h4>Dim Solved Boards & Keys</h4>
+                    <p>Fade solved boards and their keyboard quadrants to focus on remaining words</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="dim-solved-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           EMBEDDED DICTIONARY (CURATED TARGET SOLUTIONS + EXPANDED VALID GUESSES)
+           ========================================================================== */
+        const TARGET_WORDS = [
+            "ABOUT","ABOVE","ABUSE","ACTOR","ACUTE","ADMIT","ADOPT","ADULT","AFTER","AGAIN",
+            "AGENT","AGREE","AHEAD","ALARM","ALBUM","ALERT","ALIEN","ALIGN","ALIKE","ALIVE",
+            "ALLOW","ALONE","ALONG","ALTER","AMBER","AMONG","ANGEL","ANGER","ANGLE","ANGRY",
+            "APART","APPLE","APPLY","ARENA","ARGUE","ARISE","ARMOR","ARRAY","ARROW","ASIDE",
+            "ASSET","AUDIO","AUDIT","AVOID","AWAKE","AWARD","AWARE","BADLY","BAKER","BASIC",
+            "BASIN","BASIS","BEACH","BEARD","BEAST","BEGIN","BEING","BELOW","BENCH","BERRY",
+            "BIRTH","BLACK","BLADE","BLAME","BLANK","BLAST","BLAZE","BLEED","BLEND","BLESS",
+            "BLIND","BLOCK","BLOOD","BLOOM","BOARD","BOAST","BONUS","BOOST","BOOTH","BOUND",
+            "BRAIN","BRAND","BRASS","BRAVE","BREAD","BREAK","BREED","BRICK","BRIDE","BRIEF",
+            "BRING","BROAD","BROKE","BROWN","BRUSH","BUILD","BUILT","BUNCH","BURST","CABIN",
+            "CABLE","CAMEL","CANAL","CANDY","CARRY","CATCH","CAUSE","CEDAR","CHAIN","CHAIR",
+            "CHALK","CHAMP","CHANT","CHAOS","CHARM","CHART","CHASE","CHEAP","CHECK","CHEEK",
+            "CHEER","CHESS","CHEST","CHIEF","CHILD","CHILL","CHINA","CHOIR","CHOSE","CHUNK",
+            "CIVIL","CLAIM","CLASS","CLEAN","CLEAR","CLERK","CLICK","CLIFF","CLIMB","CLOCK",
+            "CLOSE","CLOTH","CLOUD","COACH","COAST","COLOR","COMET","COMIC","CORAL","COUCH",
+            "COUGH","COULD","COUNT","COURT","COVER","CRACK","CRAFT","CRANE","CRASH","CRAWL",
+            "CRAZY","CREAM","CREEK","CRIME","CRISP","CROSS","CROWD","CROWN","CRUEL","CRUSH",
+            "CURVE","CYCLE","DAILY","DANCE","DATED","DEALT","DEATH","DEBUT","DELAY","DEPTH",
+            "DERBY","DEVIL","DIARY","DIGIT","DIRTY","DOUBT","DOZEN","DRAFT","DRAIN","DRAMA",
+            "DRAWN","DREAM","DRESS","DRIED","DRIFT","DRILL","DRINK","DRIVE","DROVE","DYING",
+            "EAGER","EARLY","EARTH","EIGHT","ELDER","ELECT","ELITE","EMPTY","ENEMY","ENJOY",
+            "ENTER","ENTRY","EQUAL","ERROR","ESSAY","EVENT","EVERY","EXACT","EXIST","EXTRA",
+            "FAITH","FALSE","FANCY","FAULT","FAVOR","FEAST","FENCE","FERRY","FEVER","FIBER",
+            "FIELD","FIFTH","FIFTY","FIGHT","FINAL","FIRST","FIXED","FLAME","FLASH","FLEET",
+            "FLESH","FLOAT","FLOCK","FLOOD","FLOOR","FLOUR","FLUID","FLUSH","FOCUS","FORCE",
+            "FORTH","FORTY","FORUM","FOUND","FRAME","FRANK","FRAUD","FRESH","FRONT","FROST",
+            "FRUIT","FULLY","FUNNY","GIANT","GIVEN","GLASS","GLOBE","GLORY","GLOVE","GRACE",
+            "GRADE","GRAIN","GRAND","GRANT","GRAPE","GRAPH","GRASP","GRASS","GRAVE","GREAT",
+            "GREEN","GREET","GRIEF","GRILL","GRIND","GROSS","GROUP","GROWN","GUARD","GUESS",
+            "GUEST","GUIDE","GUILT","HABIT","HAPPY","HARSH","HEART","HEAVY","HEDGE","HELLO",
+            "HENCE","HOBBY","HONEY","HONOR","HORSE","HOTEL","HOUSE","HUMAN","HUMOR","HURRY",
+            "IDEAL","IMAGE","INDEX","INNER","INPUT","ISSUE","JEWEL","JOINT","JUDGE","JUICE",
+            "KNIFE","KNOCK","KNOWN","LABEL","LABOR","LARGE","LASER","LATER","LAUGH","LAYER",
+            "LEARN","LEASE","LEAST","LEAVE","LEGAL","LEMON","LEVEL","LIGHT","LIMIT","LOCAL",
+            "LOGIC","LOOSE","LOVER","LOWER","LUCKY","LUNCH","MAGIC","MAJOR","MAKER","MARCH",
+            "MARRY","MATCH","MAYBE","MAYOR","MEANT","MEDAL","MEDIA","MERCY","MERGE","MERIT",
+            "METAL","METER","MIDST","MIGHT","MINOR","MINUS","MIXED","MODEL","MONEY","MONTH",
+            "MORAL","MOTOR","MOUNT","MOUSE","MOUTH","MOVIE","MUSIC","NAKED","NERVE","NEVER",
+            "NEWER","NEWLY","NIGHT","NOISE","NORTH","NOTED","NOVEL","NURSE","OCCUR","OCEAN",
+            "OFFER","OFTEN","OLIVE","ONION","OPERA","ORBIT","ORDER","ORGAN","OTHER","OUGHT",
+            "OUTER","OWNER","PAINT","PANEL","PANIC","PAPER","PARTY","PASTA","PATCH","PAUSE",
+            "PEACE","PEARL","PHASE","PHONE","PHOTO","PIANO","PIECE","PILOT","PITCH","PLACE",
+            "PLAIN","PLANE","PLANT","PLATE","PLAZA","POINT","POUND","POWER","PRESS","PRICE",
+            "PRIDE","PRIME","PRINT","PRIOR","PRIZE","PROOF","PROUD","PROVE","QUEEN","QUICK",
+            "QUIET","QUITE","QUOTE","RADIO","RAISE","RANGE","RAPID","RATIO","REACH","REACT",
+            "READY","REALM","REBEL","REFER","REIGN","RELAX","REPLY","RIDER","RIDGE","RIFLE",
+            "RIGHT","RIGID","RIVAL","RIVER","ROAST","ROBOT","ROCKY","ROMAN","ROUGH","ROUND",
+            "ROUTE","ROYAL","RURAL","SAINT","SALAD","SCALE","SCENE","SCOPE","SCORE","SCOUT",
+            "SENSE","SERVE","SEVEN","SHADE","SHAKE","SHALL","SHAME","SHAPE","SHARE","SHARP",
+            "SHEEP","SHEER","SHEET","SHELF","SHELL","SHIFT","SHINE","SHIRT","SHOCK","SHOOT",
+            "SHORE","SHORT","SHOUT","SIGHT","SILLY","SINCE","SIXTH","SIXTY","SKILL","SLEEP",
+            "SLIDE","SLOPE","SMALL","SMART","SMILE","SMOKE","SNAKE","SOLAR","SOLID","SOLVE",
+            "SORRY","SOUND","SOUTH","SPACE","SPARE","SPARK","SPEAK","SPEED","SPELL","SPEND",
+            "SPENT","SPICE","SPIKE","SPINE","SPLIT","SPOKE","SPORT","SPRAY","SQUAD","STACK",
+            "STAFF","STAGE","STAIN","STAKE","STAMP","STAND","START","STATE","STEAK","STEAL",
+            "STEAM","STEEL","STEEP","STICK","STILL","STOCK","STONE","STOOD","STORE","STORM",
+            "STORY","STRIP","STUCK","STUDY","STUFF","STYLE","SUGAR","SUITE","SUNNY","SUPER",
+            "SURGE","SWEET","SWIFT","SWING","SWORD","TABLE","TASTE","TEACH","THANK","THEFT",
+            "THEIR","THEME","THERE","THESE","THICK","THING","THINK","THIRD","THOSE","THREE",
+            "THREW","THROW","THUMB","TIGER","TIGHT","TIMER","TITLE","TODAY","TOKEN","TOPIC",
+            "TOTAL","TOUCH","TOUGH","TOWER","TRACE","TRACK","TRADE","TRAIL","TRAIN","TRAIT",
+            "TRASH","TREAT","TREND","TRIAL","TRIBE","TRICK","TRIED","TROOP","TRUCK","TRULY",
+            "TRUST","TRUTH","TWICE","UNCLE","UNDER","UNION","UNITE","UNITY","UNTIL","UPPER",
+            "UPSET","URBAN","USAGE","USUAL","VALID","VALUE","VIDEO","VIRUS","VISIT","VITAL",
+            "VIVID","VOCAL","VOICE","WASTE","WATCH","WATER","WEIGH","WEIRD","WHALE","WHEAT",
+            "WHEEL","WHERE","WHICH","WHILE","WHITE","WHOLE","WHOSE","WOMAN","WORLD","WORRY",
+            "WORSE","WORST","WORTH","WOULD","WOUND","WRITE","WRONG","WROTE","YIELD","YOUNG",
+            "YOUTH","ZEBRA"
+        ];
+
+        const EXTRA_VALID_WORDS = [
+            "ABACK","ABASE","ABATE","ABBEY","ABBOT","ABHOR","ABIDE","ABLED","ABODE","ABORT",
+            "ABYSS","ACORN","ACRID","ADAGE","ADAPT","ADEPT","ADMIN","ADORE","ADORN","AFFIX",
+            "AFIRE","AFOOT","AFOUL","AGAPE","AGATE","AGILE","AGING","AGLOW","AGONY","AIDER",
+            "AISLE","ALGAE","ALIBI","ALLAY","ALLEY","ALLOT","ALLOY","ALOFT","ALOOF","ALOUD",
+            "ALPHA","ALTAR","AMASS","AMAZE","AMBLE","AMEND","AMISS","AMITY","AMPLE","AMPLY",
+            "AMUSE","ANIME","ANKLE","ANNEX","ANNOY","ANNUL","ANODE","ANTIC","ANVIL","AORTA",
+            "APHID","APING","APNEA","APRON","APTLY","ARBOR","ARDOR","AROMA","AROSE","ARSON",
+            "ARTSY","ASCOT","ASHEN","ASKEW","ASSAY","ATOLL","ATONE","ATTIC","AUGUR","AUNTY",
+            "AVAIL","AVERT","AVIAN","AWAIT","AWASH","AWFUL","AWOKE","AXIAL","AXIOM","AZURE",
+            "BACON","BADGE","BAGEL","BAGGY","BALER","BALMY","BANAL","BANJO","BARGE","BARON",
+            "BASAL","BASIL","BASTE","BATCH","BATHE","BATON","BATTY","BAWDY","BAYOU","BEADY",
+            "BEGET","BEGUN","BELCH","BELIE","BELLE","BELLY","BERET","BERTH","BESET","BETEL",
+            "BEVEL","BEZEL","BIBLE","BICEP","BIDDY","BIGOT","BILGE","BILLY","BINGE","BINGO",
+            "BIOME","BIRCH","BISON","BITTY","BLAND","BLARE","BLEAK","BLEAT","BLIMP","BLINK",
+            "BLISS","BLITZ","BLOAT","BLOND","BLOWN","BLUER","BLUFF","BLUNT","BLURB","BLURT",
+            "BLUSH","BOGEY","BOGUS","BOILS","BONGO","BOOBY","BOOZE","BOOZY","BORAX","BORNE",
+            "BOSOM","BOSSY","BOTCH","BOUGH","BOULE","BOWEL","BOXER","BRACE","BRAID","BRAKE",
+            "BRASH","BRAWL","BRAWN","BRIAR","BRIBE","BRINE","BRINK","BRINY","BRISK","BROIL",
+            "BROOD","BROOK","BROOM","BROTH","BRUNT","BUDDY","BUDGE","BUGGY","BUGLE","BULGE",
+            "BULKY","BULLY","BURLY","BURNT","BUSHY","BUTCH","BUTTE","BUXOM","BUYER","BYLAW",
+            "CABAL","CACTI","CADDY","CADET","CAGEY","CAIRN","CAMEO","CANNY","CANOE","CANON",
+            "CAPER","CAPUT","CARAT","CARGO","CAROL","CARVE","CASTE","CATER","CATTY","CAULK",
+            "CAVIL","CEASE","CELLO","CHAFE","CHAFF","CHARD","CHASM","CHEAT","CHIDE","CHILI",
+            "CHIME","CHIRP","CHOCK","CHOKE","CHORD","CHORE","CHUCK","CHUMP","CHURN","CHUTE",
+            "CIDER","CIGAR","CINCH","CIRCA","CIVIC","CLACK","CLAMP","CLANG","CLANK","CLASH",
+            "CLASP","CLEAT","CLEFT","CLOAK","CLONE","CLOUT","CLOVE","CLOWN","CLUCK","CLUED",
+            "CLUMP","CLUNG","COBRA","COCOA","COLON","COMMA","CONCH","CONDO","CONIC","COPSE",
+            "CORER","CORNY","COVEN","COVET","COVEY","COWER","COYLY","CRAMP","CRANK","CRASS",
+            "CRATE","CRAVE","CRAZE","CREAK","CREDO","CREED","CREEP","CREME","CREPE","CREPT",
+            "CRESS","CREST","CRICK","CRIED","CRIER","CROAK","CROCK","CRONE","CRONY","CROOK",
+            "CROUP","CRUMB","CRUMP","CRYPT","CUBIC","CUMIN","CURIO","CURLY","CURRY","CURSE",
+            "CURVY","CUTIE","CYBER","CYNIC","DADDY","DAIRY","DAISY","DALLY","DANDY","DATUM",
+            "DAUNT","DEBAR","DECAY","DECOR","DECOY","DECRY","DEFER","DEIGN","DEITY","DELTA",
+            "DELVE","DEMON","DEMUR","DENIM","DENSE","DEPOT","DETER","DETOX","DEUCE","DICEY",
+            "DILLY","DIMLY","DINER","DINGO","DINGY","DIODE","DIRGE","DISCO","DITCH","DITTO",
+            "DITTY","DIVER","DIZZY","DODGE","DODGY","DOGMA","DOING","DOLLY","DONOR","DONUT",
+            "DOPEY","DOUGH","DOWDY","DOWEL","DOWNY","DOWRY","DREAD","DREAR","DROLL","DRONE",
+            "DROOL","DROOP","DROSS","DRUNK","DRYER","DRYLY","DUCHY","DULLY","DUMMY","DUMPY",
+            "DUNCE","DUSKY","DUSTY","DUTCH","DUVET","DWARF","DWELL","DWELT","EASEL","EATEN",
+            "EATER","EBONY","ECLAT","EDICT","EDIFY","EERIE","EGRET","EJECT","EKING","ELATE",
+            "ELBOW","ELEGY","ELFIN","ELIDE","ELOPE","ELUDE","EMAIL","EMBED","EMBER","EMCEE",
+            "ENACT","ENDOW","ENEMA","ENNUI","ENSUE","EPOCH","EPOXY","EQUIP","ERASE","ERECT",
+            "ERODE","ERUPT","ETHER","ETHIC","ETHOS","ETUDE","EVADE","EVICT","EVOKE","EXALT",
+            "EXCEL","EXERT","EXILE","EXPEL","EXTOL","EXULT","EYING","FABLE","FACET","FAINT",
+            "FAIRY","FAKER","FANNY","FARCE","FATAL","FATTY","FAUNA","FECAL","FEIGN","FELLA",
+            "FELON","FEMME","FEMUR","FERAL","FETAL","FETCH","FETID","FETUS","FIEND","FIERY",
+            "FILET","FILLY","FILMY","FILTH","FINCH","FINER","FISHY","FIXER","FIZZY","FJORD",
+            "FLACK","FLAIL","FLAIR","FLAKE","FLAKY","FLANK","FLARE","FLASK","FLECK","FLICK",
+            "FLIER","FLING","FLINT","FLIRT","FLOSS","FLOUT","FLOWN","FLUFF","FLUKE","FLUME",
+            "FLUNG","FLUNK","FLUTE","FLYER","FOAMY","FOCAL","FOGGY","FOIST","FOLIO","FOLLY",
+            "FORAY","FORGE","FORGO","FORTE","FOYER","FRAIL","FREAK","FREED","FREER","FRIAR",
+            "FRIED","FRILL","FRISK","FRITZ","FROCK","FROND","FROTH","FROWN","FROZE","FUDGE",
+            "FUGUE","FUNGI","FUNKY","FUROR","FURRY","FUSSY","FUZZY","GAFFE","GAILY","GAMER",
+            "GAMMA","GAMUT","GASSY","GAUDY","GAUGE","GAUNT","GAUZE","GAVEL","GAWKY","GAYER",
+            "GAYLY","GAZER","GECKO","GEEKY","GEESE","GENIE","GENRE","GHOST","GHOUL","GIDDY",
+            "GIPSY","GIRLY","GIRTH","GIZMO","GLADE","GLAND","GLARE","GLEAM","GLEAN","GLIDE",
+            "GLINT","GLOAT","GLOOM","GLOSS","GLYPH","GNASH","GNOME","GODLY","GOING","GOLEM",
+            "GOLLY","GONAD","GONER","GOODY","GOOEY","GOOFY","GOOSE","GORGE","GOUGE","GOURD",
+            "GRAFT","GRAIL","GRAVY","GRAZE","GREED","GRIME","GRIMY","GRIPE","GROAN","GROIN",
+            "GROOM","GROPE","GROUT","GROWL","GRUEL","GRUFF","GRUNT","GUANO","GUILE","GUISE",
+            "GULCH","GULLY","GUMBO","GUMMY","GUPPY","GUSTO","GUSTY","GYPSY","HAIRY","HALVE",
+            "HANDY","HARDY","HAREM","HARPY","HASTE","HASTY","HATCH","HATER","HAUNT","HAUTE",
+            "HAVEN","HAVOC","HAZEL","HEADY","HEARD","HEATH","HEAVE","HEFTY","HEIST","HELIX",
+            "HERON","HILLY","HINGE","HIPPO","HIPPY","HITCH","HOARD","HOIST","HOLLY","HOMER",
+            "HORDE","HORNY","HOUND","HOVEL","HOVER","HOWDY","HUMID","HUMPH","HUMUS","HUNCH",
+            "HUNKY","HUSKY","HUSSY","HUTCH","HYDRO","HYENA","HYMEN","HYPER","ICILY","ICING",
+            "IDIOM","IDIOT","IDLER","IDYLL","IGLOO","ILIAC","IMBUE","IMPEL","IMPLY","INANE",
+            "INBOX","INCUR","INEPT","INERT","INFER","INGOT","INLAY","INLET","INTER","INTRO",
+            "IONIC","IRATE","IRONY","ISLET","ITCHY","IVORY","JAUNT","JAZZY","JELLY","JERKY",
+            "JETTY","JIFFY","JOKER","JOLLY","JOUST","JUMBO","JUMPY","JUNTA","JUNTO","JUROR",
+            "KAPPA","KARMA","KAYAK","KEBAB","KHAKI","KINKY","KIOSK","KITTY","KNACK","KNAVE",
+            "KNEAD","KNEED","KNEEL","KNELT","KOALA","KRILL","LADEN","LADLE","LAGER","LANCE",
+            "LANKY","LAPEL","LAPSE","LARVA","LASSO","LATCH","LATHE","LATTE","LEACH","LEAFY",
+            "LEAKY","LEANT","LEAPT","LEDGE","LEECH","LEERY","LEFTY","LEGGY","LEMUR","LEPER",
+            "LIBEL","LIEGE","LIKEN","LILAC","LIMBO","LINEN","LINER","LINGO","LIPID","LITHE",
+            "LIVER","LIVID","LLAMA","LOAMY","LOATH","LOBBY","LOCUS","LODGE","LOFTY","LOOPY",
+            "LORRY","LOSER","LOUSE","LOUSY","LOWLY","LOYAL","LUCID","LUMEN","LUMPY","LUNAR",
+            "LUNGE","LUPUS","LURCH","LURID","LUSTY","LYING","LYMPH","LYNCH","LYRIC","MACAW",
+            "MACHO","MACRO","MADAM","MADLY","MAFIA","MAGMA","MAIZE","MAMBO","MAMMA","MAMMY",
+            "MANGA","MANGE","MANGO","MANGY","MANIA","MANIC","MANLY","MANOR","MAPLE","MARSH",
+            "MASON","MASSE","MATEY","MAUVE","MAXIM","MEALY","MEATY","MECCA","MEDIC","MELON",
+            "MESSY","MICRO","MIDGE","MILKY","MIMIC","MINCE","MINER","MINIM","MINTY","MIRTH",
+            "MISER","MISSY","MOCHA","MODAL","MODEM","MOGUL","MOIST","MOLAR","MOLDY","MOODY",
+            "MOOSE","MORPH","MOSSY","MOTEL","MOTIF","MOTTO","MOULT","MOUND","MOURN","MUCKY",
+            "MUCUS","MUDDY","MULCH","MUMMY","MUNCH","MURAL","MURKY","MUSHY","MUSKY","MUSTY",
+            "MYRRH","NADIR","NAIVE","NANNY","NASAL","NASTY","NATAL","NAVAL","NAVEL","NEEDY",
+            "NEIGH","NERDY","NICER","NICHE","NIECE","NINJA","NINNY","NINTH","NOBLE","NOBLY",
+            "NOISY","NOMAD","NOOSE","NOSEY","NOTCH","NUDGE","NYLON","NYMPH","OAKEN","OBESE",
+            "OCTAL","OCTET","ODDER","ODDLY","OFFAL","OLDEN","OLDER","OMBRE","OMEGA","ONSET",
+            "OPIUM","OPTIC","OTTER","OUTDO","OUTGO","OVARY","OVATE","OVERT","OVINE","OVOID",
+            "OWING","OXIDE","OZONE","PADDY","PAGAN","PALER","PALSY","PANSY","PAPAL","PARER",
+            "PARKA","PARRY","PARSE","PASTY","PATIO","PATSY","PATTY","PAYEE","PAYER","PEACH",
+            "PECAN","PEDAL","PENAL","PENCE","PENNE","PENNY","PERCH","PERIL","PERKY","PESKY",
+            "PESTO","PETAL","PETTY","PHONY","PICKY","PIETY","PIGGY","PINCH","PINEY","PINKY",
+            "PINTO","PIPER","PIQUE","PITHY","PIVOT","PIXEL","PIXIE","PIZZA","PLAID","PLAIT",
+            "PLANK","PLEAD","PLEAT","PLIED","PLIER","PLUCK","PLUMB","PLUME","PLUMP","PLUNK",
+            "PLUSH","POESY","POISE","POKER","POLAR","POLKA","POLYP","POOCH","POPPY","PORCH",
+            "POSER","POSIT","POSSE","POUCH","POUTY","PRANK","PRAWN","PREEN","PRICK","PRIED",
+            "PRIMO","PRIVY","PROBE","PRONE","PRONG","PROSE","PROWL","PROXY","PRUDE","PRUNE",
+            "PSALM","PUBIC","PUDGY","PUFFY","PULPY","PULSE","PUNCH","PUPAL","PUPIL","PUPPY",
+            "PUREE","PURER","PURGE","PURSE","PUSHY","PUTTY","PYGMY","QUACK","QUAIL","QUAKE",
+            "QUALM","QUARK","QUART","QUASH","QUASI","QUEER","QUELL","QUERY","QUEST","QUEUE",
+            "QUILL","QUILT","QUIRK","QUOTA","RABBI","RABID","RACER","RADAR","RADII","RAINY",
+            "RAJAH","RALLY","RALPH","RAMEN","RANCH","RANDY","RATTY","RAVEN","RAYON","RAZOR",
+            "REARM","REBAR","REBUS","REBUT","RECAP","RECUR","RECUT","REEDY","REFIT","REGAL",
+            "REHAB","RELIC","REMIT","RENAL","RENEW","REPAY","REPEL","RERUN","RESIN","RETCH",
+            "RETRO","RETRY","REUSE","REVEL","REVUE","RHINO","RHYME","RINSE","RIPEN","RIPER",
+            "RISEN","RISER","RISKY","ROACH","ROBIN","RODEO","ROGER","ROGUE","ROOMY","ROOST",
+            "ROTOR","ROUGE","ROWDY","RUDDY","RUDER","RUGBY","RULER","RUMBA","RUMOR","RUPEE",
+            "RUSTY","SADLY","SAFER","SAGGY","SALLY","SALON","SALSA","SALTY","SALVE","SALVO",
+            "SANDY","SANER","SAPPY","SASSY","SATIN","SATYR","SAUCE","SAUCY","SAUNA","SAUTE",
+            "SAVOR","SAVOY","SAVVY","SCALD","SCALP","SCALY","SCAMP","SCANT","SCARE","SCARF",
+            "SCARY","SCOLD","SCONE","SCOOP","SCORN","SCOUR","SCRAM","SCRAP","SCREE","SCREW",
+            "SCRUB","SCRUM","SCUBA","SEDAN","SEEDY","SEGUE","SEIZE","SEMEN","SERIF","SERUM",
+            "SETUP","SEVER","SEWER","SHACK","SHADY","SHAFT","SHAKY","SHALE","SHALT","SHANK",
+            "SHARD","SHARK","SHAVE","SHAWL","SHEAR","SHEIK","SHIED","SHINY","SHIRE","SHIRK",
+            "SHOAL","SHONE","SHOOK","SHORN","SHOVE","SHOWN","SHOWY","SHREW","SHRUB","SHRUG",
+            "SHUCK","SHUNT","SHUSH","SHYLY","SIEGE","SIEVE","SIGMA","SILKY","SINEW","SINGE",
+            "SIREN","SISSY","SKATE","SKIER","SKIFF","SKIMP","SKIRT","SKULK","SKULL","SKUNK",
+            "SLACK","SLAIN","SLANG","SLANT","SLASH","SLATE","SLAVE","SLEEK","SLEET","SLEPT",
+            "SLICE","SLICK","SLIME","SLIMY","SLING","SLINK","SLOOP","SLOSH","SLOTH","SLUMP",
+            "SLUNG","SLUNK","SLURP","SLUSH","SLYLY","SMACK","SMASH","SMEAR","SMELL","SMELT",
+            "SMIRK","SMITE","SMITH","SMOCK","SMOKY","SMOTE","SNACK","SNAIL","SNAKY","SNARE",
+            "SNARL","SNEAK","SNEER","SNIDE","SNIFF","SNIPE","SNOOP","SNORE","SNORT","SNOUT",
+            "SNOWY","SNUCK","SNUFF","SOAPY","SOBER","SOGGY","SONAR","SONIC","SOOTH","SOOTY",
+            "SPADE","SPANK","SPASM","SPAWN","SPEAR","SPECK","SPELT","SPERM","SPICY","SPIED",
+            "SPIEL","SPILL","SPILT","SPINY","SPIRE","SPLAT","SPOIL","SPOOF","SPOOK","SPOOL",
+            "SPOON","SPORE","SPOUT","SPRIG","SPUNK","SPURN","SPURT","SQUAT","SQUIB","STAGY",
+            "STAID","STALE","STALK","STALL","STANK","STARE","STARK","STAVE","STEAD","STEED",
+            "STEER","STEIN","STERN","STIFF","STILT","STING","STINK","STINT","STOIC","STOKE",
+            "STOLE","STOMP","STONY","STOOL","STOOP","STORK","STOUT","STOVE","STRAP","STRAW",
+            "STRAY","STRUT","STUMP","STUNG","STUNK","STUNT","SUAVE","SULKY","SULLY","SUMAC",
+            "SURER","SURLY","SUSHI","SWAMI","SWAMP","SWARM","SWASH","SWATH","SWEAR","SWEAT",
+            "SWEEP","SWELL","SWEPT","SWILL","SWINE","SWIRL","SWISH","SWOON","SWOOP","SWORN",
+            "SWUNG","SYNOD","SYRUP","TABBY","TABOO","TACIT","TACKY","TAFFY","TAINT","TAKEN",
+            "TAKER","TALLY","TALON","TAMER","TANGO","TANGY","TAPER","TAPIR","TARDY","TAROT",
+            "TASTY","TATTY","TAUNT","TAWNY","TEARY","TEASE","TEDDY","TEMPO","TENET","TENOR",
+            "TENSE","TENTH","TEPEE","TEPID","TERRA","TERSE","TESTY","THIGH","THORN","THROB",
+            "THUMP","THYME","TIARA","TIBIA","TIDAL","TILDE","TIMID","TIPSY","TITAN","TITHE",
+            "TOAST","TODDY","TONAL","TONGA","TONIC","TOOTH","TOPAZ","TORCH","TORSO","TORUS",
+            "TOTEM","TOWEL","TOXIC","TOXIN","TRACT","TRAMP","TRAWL","TREAD","TRIAD","TRICE",
+            "TRITE","TROLL","TROPE","TROUT","TROVE","TRUCE","TRUER","TRUMP","TRUNK","TRUSS",
+            "TRYST","TUBAL","TUBER","TULIP","TULLE","TUMOR","TUNIC","TURBO","TUTOR","TWANG",
+            "TWEAK","TWEED","TWEET","TWINE","TWIRL","TWIST","TWIXT","TYING","UDDER","ULCER",
+            "ULTRA","UMBRA","UNARM","UNCUT","UNDID","UNDUE","UNFED","UNFIT","UNIFY","UNLIT",
+            "UNMET","UNSET","UNTIE","UNWED","UNZIP","USHER","USING","USURP","UTILE","UTTER",
+            "VAGUE","VALET","VALOR","VALVE","VAPID","VAPOR","VAULT","VAUNT","VEGAN","VENOM",
+            "VENUE","VERGE","VERSE","VERSO","VERVE","VICAR","VIGIL","VIGOR","VILLA","VINYL",
+            "VIOLA","VIPER","VIRAL","VISOR","VISTA","VIXEN","VODKA","VOGUE","VOILA","VOMIT",
+            "VOTER","VOUCH","VOWEL","VYING","WACKY","WAFER","WAGER","WAGON","WAIST","WAIVE",
+            "WALTZ","WARTY","WEARY","WEAVE","WEDGE","WEEDY","WELCH","WELSH","WENCH","WHACK",
+            "WHARF","WHEEZE","WHELP","WHIFF","WHINE","WHINY","WHIRL","WHISK","WIDEN","WIDER",
+            "WIDOW","WIDTH","WIELD","WIGHT","WILLY","WIMPY","WINCE","WINCH","WINDY","WISER",
+            "WISPY","WITCH","WITTY","WOKEN","WOMEN","WOODY","WOOER","WOOLY","WOOZY","WORDY",
+            "WOVEN","WRACK","WRATH","WREAK","WRECK","WREST","WRING","WRIST","YEARN","YEAST",
+            "ZESTY","ZONAL"
+        ];
+
+        const VALID_GUESSES = new Set([...TARGET_WORDS, ...EXTRA_VALID_WORDS]);
+
+        /* ==========================================================================
+           GAME CONSTANTS & STATE MANAGEMENT
+           ========================================================================== */
+        const NUM_BOARDS = 4;
+        const WORD_LENGTH = 5;
+        const MAX_GUESSES = 9;
+        const EPOCH_DATE = new Date(2024, 0, 1);
+
+        const STORAGE_KEYS = {
+            DAILY_STATE: 'quordle_clone_daily_state_v1',
+            UNLIMITED_STATE: 'quordle_clone_unlimited_state_v1',
+            DAILY_STATS: 'quordle_clone_daily_stats_v1',
+            UNLIMITED_STATS: 'quordle_clone_unlimited_stats_v1',
+            SETTINGS: 'quordle_clone_settings_v1'
+        };
+
+        let currentMode = 'daily'; // 'daily' | 'unlimited'
+        let isAnimating = false;
+
+        let settings = {
+            darkMode: false,
+            highContrast: false,
+            dimSolved: true
+        };
+
+        // State structure for a 4-board Quordle game
+        function createEmptyGameState(meta) {
+            return {
+                ...meta,
+                solutions: ['', '', '', ''],
+                guesses: [], // Array of submitted 5-letter guess strings
+                evaluations: [[], [], [], []], // Per board: array of evaluation arrays
+                solvedAtRow: [null, null, null, null], // 1-based row index when board was solved, or null
+                gameStatus: 'IN_PROGRESS', // 'IN_PROGRESS' | 'WIN' | 'FAIL'
+                currentGuess: ''
+            };
+        }
+
+        let dailyState = createEmptyGameState({ dayIndex: 0 });
+        let unlimitedState = createEmptyGameState({ roundNumber: 1 });
+
+        const defaultStats = () => ({
+            gamesPlayed: 0,
+            gamesWon: 0,
+            currentStreak: 0,
+            maxStreak: 0,
+            guesses: { 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, fail: 0 },
+            lastWinGuessCount: null
+        });
+
+        let dailyStats = defaultStats();
+        let unlimitedStats = defaultStats();
+
+        /* ==========================================================================
+           DETERMINISTIC DAILY 4-WORD GENERATOR & RANDOM UNLIMITED GENERATOR
+           ========================================================================== */
+        function getDaysSinceEpoch() {
+            const now = new Date();
+            const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const diffTime = todayMidnight.getTime() - EPOCH_DATE.getTime();
+            return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        }
+
+        // Seeded PRNG (Mulberry32) so every day produces 4 unique deterministic words
+        function mulberry32(seed) {
+            return function() {
+                let t = seed += 0x6D2B79F5;
+                t = Math.imul(t ^ (t >>> 15), t | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function getDailyFourWords(dayIndex) {
+            const rng = mulberry32((dayIndex + 101) * 2654435761);
+            const chosen = [];
+            const usedIndices = new Set();
+
+            while (chosen.length < NUM_BOARDS) {
+                const idx = Math.floor(rng() * TARGET_WORDS.length);
+                if (!usedIndices.has(idx)) {
+                    usedIndices.add(idx);
+                    chosen.push(TARGET_WORDS[idx]);
+                }
+            }
+            return chosen;
+        }
+
+        function getRandomFourWords() {
+            const chosen = [];
+            const usedIndices = new Set();
+            while (chosen.length < NUM_BOARDS) {
+                const idx = Math.floor(Math.random() * TARGET_WORDS.length);
+                if (!usedIndices.has(idx)) {
+                    usedIndices.add(idx);
+                    chosen.push(TARGET_WORDS[idx]);
+                }
+            }
+            return chosen;
+        }
+
+        /* ==========================================================================
+           LOCAL STORAGE PERSISTENCE
+           ========================================================================== */
+        function loadFromStorage() {
+            try {
+                const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+                if (savedSettings) {
+                    settings = { ...settings, ...savedSettings };
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    settings.darkMode = true;
+                }
+
+                const savedDailyStats = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAILY_STATS));
+                if (savedDailyStats) dailyStats = { ...defaultStats(), ...savedDailyStats };
+
+                const savedUnlimitedStats = JSON.parse(localStorage.getItem(STORAGE_KEYS.UNLIMITED_STATS));
+                if (savedUnlimitedStats) unlimitedStats = { ...defaultStats(), ...savedUnlimitedStats };
+
+                const todayIndex = getDaysSinceEpoch();
+                const savedDailyState = JSON.parse(localStorage.getItem(STORAGE_KEYS.DAILY_STATE));
+                if (savedDailyState && savedDailyState.dayIndex === todayIndex && Array.isArray(savedDailyState.solutions) && savedDailyState.solutions.length === 4) {
+                    dailyState = savedDailyState;
+                    dailyState.currentGuess = '';
+                } else {
+                    initNewDailyGame(todayIndex);
+                }
+
+                const savedUnlimitedState = JSON.parse(localStorage.getItem(STORAGE_KEYS.UNLIMITED_STATE));
+                if (savedUnlimitedState && Array.isArray(savedUnlimitedState.solutions) && savedUnlimitedState.solutions.length === 4) {
+                    unlimitedState = savedUnlimitedState;
+                    unlimitedState.currentGuess = '';
+                } else {
+                    initNewUnlimitedGame(1);
+                }
+            } catch (e) {
+                console.error('Error loading Quordle state:', e);
+                initNewDailyGame(getDaysSinceEpoch());
+                initNewUnlimitedGame(1);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.DAILY_STATE, JSON.stringify(dailyState));
+                localStorage.setItem(STORAGE_KEYS.UNLIMITED_STATE, JSON.stringify(unlimitedState));
+                localStorage.setItem(STORAGE_KEYS.DAILY_STATS, JSON.stringify(dailyStats));
+                localStorage.setItem(STORAGE_KEYS.UNLIMITED_STATS, JSON.stringify(unlimitedStats));
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+            } catch (e) {
+                console.error('Error saving Quordle state:', e);
+            }
+        }
+
+        function initNewDailyGame(dayIndex) {
+            dailyState = createEmptyGameState({ dayIndex });
+            dailyState.solutions = getDailyFourWords(dayIndex);
+            saveState();
+        }
+
+        function initNewUnlimitedGame(roundNumber) {
+            unlimitedState = createEmptyGameState({ roundNumber });
+            unlimitedState.solutions = getRandomFourWords();
+            saveState();
+        }
+
+        function getActiveState() {
+            return currentMode === 'daily' ? dailyState : unlimitedState;
+        }
+
+        function getActiveStats() {
+            return currentMode === 'daily' ? dailyStats : unlimitedStats;
+        }
+
+        /* ==========================================================================
+           TWO-PASS WORDLE LETTER EVALUATION ALGORITHM
+           ========================================================================== */
+        function evaluateGuess(guess, solution) {
+            const result = Array(WORD_LENGTH).fill('absent');
+            const solutionLetters = solution.split('');
+            const guessLetters = guess.split('');
+            const letterCounts = {};
+
+            for (const char of solutionLetters) {
+                letterCounts[char] = (letterCounts[char] || 0) + 1;
+            }
+
+            // Pass 1: Exact position matches ('correct')
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (guessLetters[i] === solutionLetters[i]) {
+                    result[i] = 'correct';
+                    letterCounts[guessLetters[i]]--;
+                }
+            }
+
+            // Pass 2: Misplaced matches ('present') up to remaining letter counts
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (result[i] === 'correct') continue;
+                const char = guessLetters[i];
+                if (letterCounts[char] && letterCounts[char] > 0) {
+                    result[i] = 'present';
+                    letterCounts[char]--;
+                }
+            }
+
+            return result;
+        }
+
+        /* ==========================================================================
+           DOM GENERATION (4 BOARDS + 4-QUADRANT KEYBOARD)
+           ========================================================================== */
+        const boardsGridEl = document.getElementById('boards-grid');
+        const keyboardEl = document.getElementById('keyboard');
+        const puzzleInfoEl = document.getElementById('puzzle-info');
+        const guessesCounterEl = document.getElementById('guesses-counter');
+        const newWordBtn = document.getElementById('new-word-btn');
+
+        const KEYBOARD_LAYOUT = [
+            ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+            ['SPACER', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'SPACER'],
+            ['ENTER', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'BACKSPACE']
+        ];
+
+        function buildBoardsDOM() {
+            boardsGridEl.innerHTML = '';
+            for (let b = 0; b < NUM_BOARDS; b++) {
+                const boardCard = document.createElement('div');
+                boardCard.className = 'quad-board';
+                boardCard.setAttribute('data-board', b);
+
+                const badge = document.createElement('div');
+                badge.className = 'board-badge';
+                boardCard.appendChild(badge);
+
+                const rowsWrapper = document.createElement('div');
+                rowsWrapper.className = 'board-rows';
+
+                for (let r = 0; r < MAX_GUESSES; r++) {
+                    const rowEl = document.createElement('div');
+                    rowEl.className = 'q-row';
+                    rowEl.setAttribute('data-row', r);
+
+                    for (let c = 0; c < WORD_LENGTH; c++) {
+                        const tileEl = document.createElement('div');
+                        tileEl.className = 'q-tile';
+                        tileEl.setAttribute('data-row', r);
+                        tileEl.setAttribute('data-col', c);
+                        tileEl.setAttribute('data-state', 'empty');
+                        rowEl.appendChild(tileEl);
+                    }
+                    rowsWrapper.appendChild(rowEl);
+                }
+
+                boardCard.appendChild(rowsWrapper);
+                boardsGridEl.appendChild(boardCard);
+            }
+        }
+
+        function buildKeyboardDOM() {
+            keyboardEl.innerHTML = '';
+            KEYBOARD_LAYOUT.forEach(rowKeys => {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'keyboard-row';
+
+                rowKeys.forEach(keyVal => {
+                    if (keyVal === 'SPACER') {
+                        const spacer = document.createElement('div');
+                        spacer.className = 'key spacer';
+                        rowEl.appendChild(spacer);
+                        return;
+                    }
+
+                    const btn = document.createElement('button');
+                    btn.className = 'key';
+                    btn.setAttribute('data-key', keyVal);
+
+                    if (keyVal === 'ENTER' || keyVal === 'BACKSPACE') {
+                        btn.classList.add('large');
+                        if (keyVal === 'BACKSPACE') {
+                            btn.setAttribute('aria-label', 'Backspace');
+                            btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H7.07L2.4 12l4.66-7H22v14zm-11.59-2L14 13.41 17.59 17 19 15.59 15.41 12 19 8.41 17.59 7 14 10.59 10.41 7 9 8.41 12.59 12 9 15.59z"/>
+                            </svg>`;
+                        } else {
+                            btn.textContent = 'ENTER';
+                        }
+                    } else {
+                        // Create 4-quadrant background container + centered letter label
+                        const quads = document.createElement('div');
+                        quads.className = 'key-quads';
+                        for (let q = 0; q < NUM_BOARDS; q++) {
+                            const quad = document.createElement('div');
+                            quad.className = 'key-quad';
+                            quad.setAttribute('data-quad', q);
+                            quads.appendChild(quad);
+                        }
+                        const label = document.createElement('span');
+                        label.className = 'key-label';
+                        label.textContent = keyVal;
+
+                        btn.appendChild(quads);
+                        btn.appendChild(label);
+                    }
+
+                    btn.addEventListener('click', () => handleInput(keyVal));
+                    rowEl.appendChild(btn);
+                });
+
+                keyboardEl.appendChild(rowEl);
+            });
+        }
+
+        function renderAllBoards() {
+            const state = getActiveState();
+
+            // Update Mode Toggle UI
+            const dailyBtn = document.getElementById('mode-daily-btn');
+            const unlimitedBtn = document.getElementById('mode-unlimited-btn');
+            dailyBtn.classList.toggle('active', currentMode === 'daily');
+            dailyBtn.setAttribute('aria-selected', currentMode === 'daily');
+            unlimitedBtn.classList.toggle('active', currentMode === 'unlimited');
+            unlimitedBtn.setAttribute('aria-selected', currentMode === 'unlimited');
+
+            // Update Status Bar
+            if (currentMode === 'daily') {
+                puzzleInfoEl.textContent = `Daily Quordle #${state.dayIndex + 1}`;
+                newWordBtn.style.display = 'none';
+            } else {
+                puzzleInfoEl.textContent = `Unlimited #${state.roundNumber}`;
+                newWordBtn.style.display = state.gameStatus !== 'IN_PROGRESS' ? 'inline-block' : 'none';
+            }
+
+            guessesCounterEl.textContent = `Guesses: ${state.guesses.length} / ${MAX_GUESSES}`;
+
+            // Render each of the 4 boards
+            for (let b = 0; b < NUM_BOARDS; b++) {
+                const boardEl = boardsGridEl.querySelector(`.quad-board[data-board="${b}"]`);
+                const badgeEl = boardEl.querySelector('.board-badge');
+                const solvedRow = state.solvedAtRow[b]; // 1-based or null
+
+                boardEl.classList.remove('solved', 'failed', 'celebrate');
+                if (solvedRow !== null) {
+                    boardEl.classList.add('solved');
+                    badgeEl.textContent = `✓ ${solvedRow}`;
+                } else if (state.gameStatus === 'FAIL') {
+                    boardEl.classList.add('failed');
+                    badgeEl.textContent = state.solutions[b];
+                } else {
+                    badgeEl.textContent = '';
+                }
+
+                const activeRowIndex = state.guesses.length;
+                const rows = boardEl.querySelectorAll('.q-row');
+
+                rows.forEach((rowEl, r) => {
+                    rowEl.classList.remove('shake');
+                    const tiles = rowEl.querySelectorAll('.q-tile');
+
+                    // Determine how many rows this board participated in
+                    const maxActiveRowForBoard = solvedRow !== null ? solvedRow : activeRowIndex;
+
+                    tiles.forEach((tileEl, c) => {
+                        tileEl.className = 'q-tile';
+
+                        if (r < maxActiveRowForBoard) {
+                            // Past evaluated guess for this board
+                            const letter = state.guesses[r][c];
+                            const evalState = state.evaluations[b][r][c];
+                            tileEl.textContent = letter;
+                            tileEl.setAttribute('data-state', evalState);
+                        } else if (r === activeRowIndex && solvedRow === null && state.gameStatus === 'IN_PROGRESS') {
+                            // Current typing row on unsolved boards
+                            const letter = state.currentGuess[c] || '';
+                            tileEl.textContent = letter;
+                            tileEl.setAttribute('data-state', letter ? 'tbd' : 'empty');
+                        } else if (solvedRow !== null) {
+                            // Rows below a solved board's winning row stay clean/inactive
+                            tileEl.textContent = '';
+                            tileEl.setAttribute('data-state', 'inactive');
+                        } else {
+                            // Future empty rows on unsolved boards
+                            tileEl.textContent = '';
+                            tileEl.setAttribute('data-state', 'empty');
+                        }
+                    });
+                });
+            }
+
+            updateFourQuadrantKeyboard();
+        }
+
+        function updateFourQuadrantKeyboard() {
+            const state = getActiveState();
+            const priority = { 'correct': 3, 'present': 2, 'absent': 1 };
+
+            // boardKeyStates[boardIdx][letter] = 'correct' | 'present' | 'absent'
+            const boardKeyStates = [{}, {}, {}, {}];
+
+            for (let b = 0; b < NUM_BOARDS; b++) {
+                const evalList = state.evaluations[b];
+                evalList.forEach((evalRow, rIdx) => {
+                    const guessWord = state.guesses[rIdx];
+                    for (let c = 0; c < WORD_LENGTH; c++) {
+                        const letter = guessWord[c];
+                        const status = evalRow[c];
+                        const existingPriority = priority[boardKeyStates[b][letter]] || 0;
+                        if (priority[status] > existingPriority) {
+                            boardKeyStates[b][letter] = status;
+                        }
+                    }
+                });
+            }
+
+            const letterKeys = keyboardEl.querySelectorAll('.key[data-key]');
+            letterKeys.forEach(btn => {
+                const letter = btn.getAttribute('data-key');
+                if (letter === 'ENTER' || letter === 'BACKSPACE') return;
+
+                let hasAnyEval = false;
+                for (let b = 0; b < NUM_BOARDS; b++) {
+                    const quadEl = btn.querySelector(`.key-quad[data-quad="${b}"]`);
+                    const status = boardKeyStates[b][letter];
+
+                    if (status) {
+                        quadEl.setAttribute('data-state', status);
+                        hasAnyEval = true;
+                    } else {
+                        quadEl.removeAttribute('data-state');
+                    }
+
+                    // Mark quadrant if that board is already solved
+                    quadEl.classList.toggle('board-done', state.solvedAtRow[b] !== null);
+                }
+
+                btn.classList.toggle('has-eval', hasAnyEval);
+            });
+        }
+
+        /* ==========================================================================
+           INPUT HANDLING & SIMULTANEOUS 4-BOARD SUBMISSION
+           ========================================================================== */
+        function handleInput(key) {
+            if (isAnimating) return;
+            if (document.querySelector('.modal-overlay.open')) return;
+
+            const state = getActiveState();
+            if (state.gameStatus !== 'IN_PROGRESS') return;
+
+            const activeRow = state.guesses.length;
+
+            if (key === 'BACKSPACE' || key === 'DELETE') {
+                if (state.currentGuess.length > 0) {
+                    const colIdx = state.currentGuess.length - 1;
+                    state.currentGuess = state.currentGuess.slice(0, -1);
+
+                    for (let b = 0; b < NUM_BOARDS; b++) {
+                        if (state.solvedAtRow[b] === null) {
+                            const tile = getTileEl(b, activeRow, colIdx);
+                            tile.textContent = '';
+                            tile.setAttribute('data-state', 'empty');
+                            tile.classList.remove('pop');
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (key === 'ENTER') {
+                submitGuess();
+                return;
+            }
+
+            if (/^[A-Z]$/.test(key)) {
+                if (state.currentGuess.length < WORD_LENGTH) {
+                    const colIdx = state.currentGuess.length;
+                    state.currentGuess += key;
+
+                    for (let b = 0; b < NUM_BOARDS; b++) {
+                        if (state.solvedAtRow[b] === null) {
+                            const tile = getTileEl(b, activeRow, colIdx);
+                            tile.textContent = key;
+                            tile.setAttribute('data-state', 'tbd');
+                            tile.classList.remove('pop');
+                            void tile.offsetWidth;
+                            tile.classList.add('pop');
+                        }
+                    }
+                }
+            }
+        }
+
+        function getTileEl(boardIdx, row, col) {
+            return boardsGridEl.querySelector(
+                `.quad-board[data-board="${boardIdx}"] .q-tile[data-row="${row}"][data-col="${col}"]`
+            );
+        }
+
+        function triggerUnsolvedRowsShake(rowIdx) {
+            const state = getActiveState();
+            for (let b = 0; b < NUM_BOARDS; b++) {
+                if (state.solvedAtRow[b] === null) {
+                    const rowEl = boardsGridEl.querySelector(
+                        `.quad-board[data-board="${b}"] .q-row[data-row="${rowIdx}"]`
+                    );
+                    if (rowEl) {
+                        rowEl.classList.remove('shake');
+                        void rowEl.offsetWidth;
+                        rowEl.classList.add('shake');
+                    }
+                }
+            }
+        }
+
+        function submitGuess() {
+            const state = getActiveState();
+            const guess = state.currentGuess;
+            const currentRow = state.guesses.length;
+
+            if (guess.length < WORD_LENGTH) {
+                showToast('Not enough letters');
+                triggerUnsolvedRowsShake(currentRow);
+                return;
+            }
+
+            if (!VALID_GUESSES.has(guess)) {
+                showToast('Not in word list');
+                triggerUnsolvedRowsShake(currentRow);
+                return;
+            }
+
+            // Record guess and evaluate on every unsolved board
+            state.guesses.push(guess);
+            state.currentGuess = '';
+            const guessNumber = state.guesses.length; // 1 to 9
+
+            const activeBoardsThisTurn = [];
+            const newlySolvedBoards = [];
+
+            for (let b = 0; b < NUM_BOARDS; b++) {
+                if (state.solvedAtRow[b] === null) {
+                    const evalRow = evaluateGuess(guess, state.solutions[b]);
+                    state.evaluations[b].push(evalRow);
+                    activeBoardsThisTurn.push({ boardIdx: b, evaluation: evalRow });
+
+                    if (guess === state.solutions[b]) {
+                        state.solvedAtRow[b] = guessNumber;
+                        newlySolvedBoards.push(b);
+                    }
+                }
+            }
+
+            const allSolved = state.solvedAtRow.every(val => val !== null);
+            const outOfGuesses = !allSolved && guessNumber >= MAX_GUESSES;
+
+            if (allSolved) {
+                state.gameStatus = 'WIN';
+                recordGameResult(true, guessNumber);
+            } else if (outOfGuesses) {
+                state.gameStatus = 'FAIL';
+                recordGameResult(false, null);
+            }
+
+            saveState();
+            guessesCounterEl.textContent = `Guesses: ${guessNumber} / ${MAX_GUESSES}`;
+
+            animateSimultaneousReveal(currentRow, activeBoardsThisTurn, newlySolvedBoards, allSolved, outOfGuesses);
+        }
+
+        function animateSimultaneousReveal(rowIdx, activeBoards, newlySolvedBoards, allSolved, outOfGuesses) {
+            isAnimating = true;
+            const flipDuration = 200;
+            const staggerDelay = 210;
+
+            for (let c = 0; c < WORD_LENGTH; c++) {
+                setTimeout(() => {
+                    activeBoards.forEach(({ boardIdx, evaluation }) => {
+                        const tile = getTileEl(boardIdx, rowIdx, c);
+                        if (!tile) return;
+                        tile.classList.add('flip-in');
+                        setTimeout(() => {
+                            tile.classList.remove('flip-in');
+                            tile.setAttribute('data-state', evaluation[c]);
+                            tile.classList.add('flip-out');
+                        }, flipDuration);
+                    });
+                }, c * staggerDelay);
+            }
+
+            const totalTime = (WORD_LENGTH - 1) * staggerDelay + flipDuration * 2;
+
+            setTimeout(() => {
+                isAnimating = false;
+                renderAllBoards();
+
+                // Celebrate newly solved boards
+                newlySolvedBoards.forEach(bIdx => {
+                    const bEl = boardsGridEl.querySelector(`.quad-board[data-board="${bIdx}"]`);
+                    if (bEl) {
+                        bEl.classList.add('celebrate');
+                    }
+                });
+
+                if (allSolved) {
+                    const guessCount = getActiveState().guesses.length;
+                    showToast(`Incredible! Solved all 4 in ${guessCount}/9!`, 2500);
+                    setTimeout(() => openStatsModal(), 1400);
+                } else if (outOfGuesses) {
+                    const missed = getActiveState().solutions.filter((_, idx) => getActiveState().solvedAtRow[idx] === null);
+                    showToast(`Missed: ${missed.join(', ')}`, 3600);
+                    setTimeout(() => openStatsModal(), 1700);
+                }
+            }, totalTime + 40);
+        }
+
+        /* ==========================================================================
+           STATISTICS & QUORDLE EMOJI SHARE SUMMARY
+           ========================================================================== */
+        function recordGameResult(won, guessCount) {
+            const stats = getActiveStats();
+            stats.gamesPlayed++;
+
+            if (won) {
+                stats.gamesWon++;
+                stats.currentStreak++;
+                if (stats.currentStreak > stats.maxStreak) {
+                    stats.maxStreak = stats.currentStreak;
+                }
+                stats.guesses[guessCount] = (stats.guesses[guessCount] || 0) + 1;
+                stats.lastWinGuessCount = guessCount;
+            } else {
+                stats.currentStreak = 0;
+                stats.guesses.fail = (stats.guesses.fail || 0) + 1;
+                stats.lastWinGuessCount = null;
+            }
+        }
+
+        function openStatsModal() {
+            const stats = getActiveStats();
+            const state = getActiveState();
+
+            document.getElementById('stats-title').textContent =
+                currentMode === 'daily' ? 'Daily Quordle Stats' : 'Unlimited Quordle Stats';
+
+            document.getElementById('stat-played').textContent = stats.gamesPlayed;
+            const winPct = stats.gamesPlayed > 0
+                ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100)
+                : 0;
+            document.getElementById('stat-win-pct').textContent = winPct;
+            document.getElementById('stat-streak').textContent = stats.currentStreak;
+            document.getElementById('stat-max-streak').textContent = stats.maxStreak;
+
+            // Show the 4 target words once the round is over
+            const solRevealEl = document.getElementById('solutions-reveal');
+            if (state.gameStatus !== 'IN_PROGRESS') {
+                solRevealEl.innerHTML = '';
+                state.solutions.forEach((word, idx) => {
+                    const solvedAt = state.solvedAtRow[idx];
+                    const pill = document.createElement('div');
+                    pill.className = `sol-pill ${solvedAt === null ? 'missed' : ''}`;
+                    pill.textContent = solvedAt !== null ? `${word} (${solvedAt}/9)` : `${word} (X/9)`;
+                    solRevealEl.appendChild(pill);
+                });
+                solRevealEl.classList.add('visible');
+            } else {
+                solRevealEl.classList.remove('visible');
+            }
+
+            // Render Guess Distribution Bars (4 through 9)
+            const distContainer = document.getElementById('guess-distribution');
+            distContainer.innerHTML = '';
+
+            const validCounts = [4, 5, 6, 7, 8, 9].map(g => stats.guesses[g] || 0);
+            const maxCount = Math.max(...validCounts, 1);
+
+            for (let g = 4; g <= 9; g++) {
+                const count = stats.guesses[g] || 0;
+                const widthPct = Math.max(8, Math.round((count / maxCount) * 100));
+                const isLatestWin = state.gameStatus === 'WIN' && state.guesses.length === g;
+
+                const row = document.createElement('div');
+                row.className = 'dist-row';
+                row.innerHTML = `
+                    <div class="dist-label">${g}</div>
+                    <div class="dist-bar-container">
+                        <div class="dist-bar ${isLatestWin ? 'highlight' : ''}" style="width: ${widthPct}%">${count}</div>
+                    </div>
+                `;
+                distContainer.appendChild(row);
+            }
+
+            // Footer controls
+            const countdownBox = document.getElementById('countdown-box');
+            const modalNewWordBtn = document.getElementById('modal-new-word-btn');
+            const shareBtn = document.getElementById('share-btn');
+
+            if (currentMode === 'daily') {
+                countdownBox.style.display = 'block';
+                modalNewWordBtn.style.display = 'none';
+            } else {
+                countdownBox.style.display = 'none';
+                modalNewWordBtn.style.display = state.gameStatus !== 'IN_PROGRESS' ? 'flex' : 'none';
+            }
+
+            shareBtn.style.display = state.gameStatus !== 'IN_PROGRESS' ? 'flex' : 'none';
+
+            openModal('stats-modal');
+        }
+
+        function generateShareText() {
+            const state = getActiveState();
+            const numEmojis = {
+                1: '1️⃣', 2: '2️⃣', 3: '3️⃣', 4: '4️⃣', 5: '5️⃣',
+                6: '6️⃣', 7: '7️⃣', 8: '8️⃣', 9: '9️⃣'
+            };
+
+            const bEmojis = state.solvedAtRow.map(val => val !== null ? numEmojis[val] : '🟥');
+
+            const titleLine = currentMode === 'daily'
+                ? `Daily Quordle #${state.dayIndex + 1}`
+                : `Quordle Unlimited #${state.roundNumber}`;
+
+            return `${titleLine}\n${bEmojis[0]}${bEmojis[1]}\n${bEmojis[2]}${bEmojis[3]}`;
+        }
+
+        function copyResultsToClipboard() {
+            const text = generateShareText();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+
+            try {
+                const ok = document.execCommand('copy');
+                showToast(ok ? 'Copied Quordle score to clipboard!' : 'Unable to copy results');
+            } catch (e) {
+                showToast('Unable to copy results');
+            }
+
+            document.body.removeChild(textarea);
+        }
+
+        /* ==========================================================================
+           DAILY COUNTDOWN TIMER
+           ========================================================================== */
+        function updateCountdownTimer() {
+            const now = new Date();
+            const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const diff = tomorrow - now;
+
+            const currentDayIndex = getDaysSinceEpoch();
+            if (dailyState.dayIndex !== currentDayIndex) {
+                initNewDailyGame(currentDayIndex);
+                if (currentMode === 'daily') {
+                    renderAllBoards();
+                }
+            }
+
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+            const pad = n => String(n).padStart(2, '0');
+            const timerEl = document.getElementById('countdown-timer');
+            if (timerEl) {
+                timerEl.textContent = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+            }
+        }
+
+        /* ==========================================================================
+           TOASTS, MODALS & SETTINGS
+           ========================================================================== */
+        function showToast(message, duration = 1700) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            container.prepend(toast);
+
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('open');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('open');
+        }
+
+        function applySettings() {
+            document.body.classList.toggle('dark-mode', settings.darkMode);
+            document.body.classList.toggle('high-contrast', settings.highContrast);
+            document.body.classList.toggle('dim-solved', settings.dimSolved);
+
+            document.getElementById('dark-mode-toggle').checked = settings.darkMode;
+            document.getElementById('high-contrast-toggle').checked = settings.highContrast;
+            document.getElementById('dim-solved-toggle').checked = settings.dimSolved;
+        }
+
+        function switchMode(newMode) {
+            if (isAnimating || currentMode === newMode) return;
+            currentMode = newMode;
+            renderAllBoards();
+        }
+
+        function startNextUnlimitedRound() {
+            if (isAnimating) return;
+            const nextRound = unlimitedState.roundNumber + 1;
+            initNewUnlimitedGame(nextRound);
+            closeModal('stats-modal');
+            renderAllBoards();
+        }
+
+        /* ==========================================================================
+           EVENT LISTENERS & INITIALIZATION
+           ========================================================================== */
+        function bindEvents() {
+            // Physical Keyboard Support
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+                if (e.key === 'Escape') {
+                    document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+                    return;
+                }
+
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleInput('ENTER');
+                } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                    e.preventDefault();
+                    handleInput('BACKSPACE');
+                } else if (/^[a-zA-Z]$/.test(e.key)) {
+                    handleInput(e.key.toUpperCase());
+                }
+            });
+
+            // Header Navigation
+            document.getElementById('help-btn').addEventListener('click', () => openModal('help-modal'));
+            document.getElementById('stats-btn').addEventListener('click', openStatsModal);
+            document.getElementById('settings-btn').addEventListener('click', () => openModal('settings-modal'));
+
+            // Mode Switcher
+            document.getElementById('mode-daily-btn').addEventListener('click', () => switchMode('daily'));
+            document.getElementById('mode-unlimited-btn').addEventListener('click', () => switchMode('unlimited'));
+
+            // New Game Buttons
+            newWordBtn.addEventListener('click', startNextUnlimitedRound);
+            document.getElementById('modal-new-word-btn').addEventListener('click', startNextUnlimitedRound);
+
+            // Share Button
+            document.getElementById('share-btn').addEventListener('click', copyResultsToClipboard);
+
+            // Modal Close Handlers
+            document.querySelectorAll('.close-modal-btn').forEach(btn => {
+                btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close')));
+            });
+
+            document.querySelectorAll('.modal-overlay').forEach(overlay => {
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) {
+                        overlay.classList.remove('open');
+                    }
+                });
+            });
+
+            // Settings Toggles
+            document.getElementById('dark-mode-toggle').addEventListener('change', (e) => {
+                settings.darkMode = e.target.checked;
+                applySettings();
+                saveState();
+            });
+
+            document.getElementById('high-contrast-toggle').addEventListener('change', (e) => {
+                settings.highContrast = e.target.checked;
+                applySettings();
+                saveState();
+            });
+
+            document.getElementById('dim-solved-toggle').addEventListener('change', (e) => {
+                settings.dimSolved = e.target.checked;
+                applySettings();
+                saveState();
+            });
+        }
+
+        window.onload = function () {
+            loadFromStorage();
+            applySettings();
+            buildBoardsDOM();
+            buildKeyboardDOM();
+            bindEvents();
+            renderAllBoards();
+
+            updateCountdownTimer();
+            setInterval(updateCountdownTimer, 1000);
+
+            if (dailyStats.gamesPlayed === 0 && dailyState.guesses.length === 0 && unlimitedStats.gamesPlayed === 0) {
+                openModal('help-modal');
+            }
+        };
+    </script>
+</body>
+</html>
